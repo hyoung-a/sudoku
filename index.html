@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>익스트림 스도쿠</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-512.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="스도쿠">
 <meta name="theme-color" content="#f4f5f8">
@@ -23,6 +24,7 @@ html,body{margin:0;background:#f4f5f8;color:#1d1f24;font-family:system-ui,-apple
 @keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .cell{position:relative;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,6.4vw,28px);cursor:pointer;background:#fff;color:#2456c9}
 .cell.g{color:#1d1f24;font-weight:700}
+.cell.bad{color:#d13a3a;font-weight:700;background:#fdecec}
 .cell.p{background:#f1f4fb}
 .cell.h{background:#e3ecfd}
 .cell.s{background:#c9d9fb}
@@ -40,8 +42,8 @@ html,body{margin:0;background:#f4f5f8;color:#1d1f24;font-family:system-ui,-apple
 #msg.show{display:flex}
 #msg button{font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid #2456c9;background:#2456c9;color:#fff;cursor:pointer}
 #msg button.alt{background:#fff;color:#2456c9}
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 10px}
-.tool{background:#fff;border:1px solid #d6d9e0;border-radius:10px;padding:9px 0;font-size:13px;color:#1d1f24;cursor:pointer}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:12px 0 10px}
+.tool{background:#fff;border:1px solid #d6d9e0;border-radius:10px;padding:9px 0;font-size:12px;color:#1d1f24;cursor:pointer}
 .tool.on{background:#2456c9;border-color:#2456c9;color:#fff}
 .tool:disabled{opacity:.4;cursor:default}
 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
@@ -66,7 +68,6 @@ html,body{margin:0;background:#f4f5f8;color:#1d1f24;font-family:system-ui,-apple
   <div class="tools">
     <button class="tool" id="undoBtn">실행 취소</button>
     <button class="tool" id="eraseBtn">지우기</button>
-    <button class="tool" id="fillBtn">후보 채우기</button>
     <button class="tool" id="quickBtn">빠른 연필 OFF</button>
     <button class="tool" id="practBtn">연습 OFF</button>
     <button class="tool" id="hintBtn">힌트</button>
@@ -211,14 +212,14 @@ function generate(limitMs) {
 
 // --- UI ---
 var $ = function (id) { return document.getElementById(id); };
-var puz = null, sol = null, vals = null, notes = null;
+var puz = null, sol = null, vals = null, notes = null, bad = null;
 var mis = 0, elapsed = 0, over = false, won = false, paused = false, generating = false;
 var sel = -1, practice = false, quick = false, undoStack = [];
 
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      puz: puz, sol: sol, vals: vals, notes: notes, mis: mis, elapsed: elapsed,
+      puz: puz, sol: sol, vals: vals, notes: notes, bad: bad, mis: mis, elapsed: elapsed,
       over: over, won: won, quick: quick, practice: practice
     }));
   } catch (e) {}
@@ -227,16 +228,17 @@ function load() {
   try {
     var s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s || !s.puz || s.puz.length !== 81 || s.over || s.won) return false;
-    puz = s.puz; sol = s.sol; vals = s.vals; notes = s.notes;
+    puz = s.puz; sol = s.sol; vals = s.vals; notes = s.notes; bad = s.bad || zeros();
     mis = s.mis || 0; elapsed = s.elapsed || 0; quick = !!s.quick; practice = !!s.practice;
     return true;
   } catch (e) { return false; }
 }
 function zeros() { return new Array(81).fill(0); }
 function restartSame() {
-  vals = puz.slice(); notes = zeros();
+  vals = puz.slice(); notes = zeros(); bad = zeros();
   mis = 0; elapsed = 0; over = false; won = false; paused = false;
   sel = -1; undoStack = [];
+  if (quick) autoNotes();
   save(); render();
 }
 function newGame() {
@@ -253,13 +255,13 @@ function newGame() {
 }
 
 function pushUndo() {
-  undoStack.push({ v: vals.slice(), n: notes.slice() });
+  undoStack.push({ v: vals.slice(), n: notes.slice(), b: bad.slice() });
   if (undoStack.length > 300) undoStack.shift();
 }
 function undo() {
   if (!undoStack.length || over || won) return;
   var s = undoStack.pop();
-  vals = s.v; notes = s.n;
+  vals = s.v; notes = s.n; bad = s.b;
   save(); render();
 }
 function isGiven(idx) { return puz[idx] !== 0; }
@@ -278,11 +280,16 @@ function inputDigit(d) {
   } else {
     if (vals[sel] === d) return;
     if (d !== sol[sel]) {
+      if (bad[sel] === d) return;
+      pushUndo();
+      bad[sel] = d;
       mis++;
       flashBoard();
       if (mis >= 3) {
         over = true;
+        save(); render();
         showMsg('실수 3회로 게임이 끝났습니다.', [['같은 퍼즐 다시', '', restartSame], ['새 퍼즐', 'alt', newGame]]);
+        return;
       }
       save(); render();
       return;
@@ -290,6 +297,7 @@ function inputDigit(d) {
     pushUndo();
     vals[sel] = d;
     notes[sel] = 0;
+    bad[sel] = 0;
     if (quick) {
       var p = PEERS[sel];
       for (var q = 0; q < p.length; q++) notes[p[q]] &= ~(1 << d);
@@ -300,16 +308,13 @@ function inputDigit(d) {
 }
 function erase() {
   if (sel < 0 || isGiven(sel) || over || won || paused) return;
-  if (!vals[sel] && !notes[sel]) return;
+  if (!vals[sel] && !notes[sel] && !bad[sel]) return;
   pushUndo();
-  if (vals[sel]) vals[sel] = 0; else notes[sel] = 0;
+  if (vals[sel]) { vals[sel] = 0; if (quick) notes[sel] = cand(vals, sel); } else if (bad[sel]) bad[sel] = 0; else notes[sel] = 0;
   save(); render();
 }
-function fillCands() {
-  if (sel < 0 || isGiven(sel) || vals[sel] || over || won || paused) return;
-  pushUndo();
-  notes[sel] = cand(vals, sel);
-  save(); render();
+function autoNotes() {
+  for (var x = 0; x < 81; x++) if (!vals[x]) notes[x] = cand(vals, x);
 }
 function hintTimes() {
   try {
@@ -332,6 +337,7 @@ function hint() {
   pushUndo();
   vals[target] = sol[target];
   notes[target] = 0;
+  bad[target] = 0;
   sel = target;
   used.push(Date.now());
   try { localStorage.setItem(HINT_KEY, JSON.stringify(used)); } catch (e) {}
@@ -378,6 +384,9 @@ function render() {
     cell.setAttribute('data-i', x);
     if (vals[x]) {
       cell.textContent = vals[x];
+    } else if (bad[x]) {
+      cell.textContent = bad[x];
+      cell.classList.add('bad');
     } else if (notes[x]) {
       var nt = document.createElement('div');
       nt.className = 'nt';
@@ -423,7 +432,6 @@ function render() {
   $('pauseBtn').textContent = paused ? '재개' : '일시정지';
   $('undoBtn').disabled = !undoStack.length || over || won;
   $('eraseBtn').disabled = sel < 0 || isGiven(sel) || over || won;
-  $('fillBtn').disabled = sel < 0 || isGiven(sel) || !!vals[sel] || over || won;
   $('quickBtn').textContent = '빠른 연필 ' + (quick ? 'ON' : 'OFF');
   $('quickBtn').className = 'tool' + (quick ? ' on' : '');
   $('practBtn').textContent = '연습 ' + (practice ? 'ON' : 'OFF');
@@ -469,8 +477,7 @@ $('board').addEventListener('click', function (e) {
 });
 $('undoBtn').addEventListener('click', undo);
 $('eraseBtn').addEventListener('click', erase);
-$('fillBtn').addEventListener('click', fillCands);
-$('quickBtn').addEventListener('click', function () { quick = !quick; save(); render(); });
+$('quickBtn').addEventListener('click', function () { quick = !quick; if (quick) autoNotes(); save(); render(); });
 $('practBtn').addEventListener('click', function () { practice = !practice; save(); render(); });
 $('hintBtn').addEventListener('click', hint);
 $('pauseBtn').addEventListener('click', function () {
@@ -494,7 +501,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'ArrowLeft') { move(0, -1); return; }
   if (e.key === 'ArrowRight') { move(0, 1); return; }
   if (e.key === 'n' || e.key === 'N') { practice = !practice; save(); render(); return; }
-  if (e.key === 'q' || e.key === 'Q') { quick = !quick; save(); render(); return; }
+  if (e.key === 'q' || e.key === 'Q') { quick = !quick; if (quick) autoNotes(); save(); render(); return; }
 });
 
 /* ---------- 시작 ---------- */
