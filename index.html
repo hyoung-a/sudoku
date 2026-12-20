@@ -301,6 +301,7 @@ function inputDigit(d) {
       var p = PEERS[sel];
       for (var q = 0; q < p.length; q++) notes[p[q]] &= ~(1 << d);
     }
+    autoFinish();
     checkWin();
   }
   save(); render();
@@ -323,6 +324,22 @@ function erase() {
 }
 function autoNotes() {
   for (var x = 0; x < 81; x++) if (!vals[x]) notes[x] = cand(vals, x);
+}
+function autoFinish() {
+  if (!quick || over || won || paused || generating) return;
+  var empties = [];
+  for (var x = 0; x < 81; x++) {
+    if (vals[x]) continue;
+    if (pc(cand(vals, x)) !== 1) return;
+    empties.push(x);
+  }
+  if (!empties.length) return;
+  empties.forEach(function (e) {
+    vals[e] = ctz(cand(vals, e));
+    notes[e] = 0;
+    bad[e] = 0;
+  });
+  checkWin();
 }
 function hintTimes() {
   try {
@@ -353,6 +370,7 @@ function hint() {
   sel = target;
   used.push(Date.now());
   try { localStorage.setItem(HINT_KEY, JSON.stringify(used)); } catch (e) {}
+  autoFinish();
   checkWin();
   save(); render();
 }
@@ -488,7 +506,7 @@ $('board').addEventListener('click', function (e) {
 });
 $('undoBtn').addEventListener('click', undo);
 $('eraseBtn').addEventListener('click', erase);
-$('quickBtn').addEventListener('click', function () { quick = !quick; if (quick) autoNotes(); save(); render(); });
+$('quickBtn').addEventListener('click', function () { quick = !quick; if (quick) { autoNotes(); autoFinish(); } save(); render(); });
 $('practBtn').addEventListener('click', function () { practice = !practice; save(); render(); });
 $('hintBtn').addEventListener('click', hint);
 $('pauseBtn').addEventListener('click', function () {
@@ -512,7 +530,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'ArrowLeft') { move(0, -1); return; }
   if (e.key === 'ArrowRight') { move(0, 1); return; }
   if (e.key === 'n' || e.key === 'N') { practice = !practice; save(); render(); return; }
-  if (e.key === 'q' || e.key === 'Q') { quick = !quick; if (quick) autoNotes(); save(); render(); return; }
+  if (e.key === 'q' || e.key === 'Q') { quick = !quick; if (quick) { autoNotes(); autoFinish(); } save(); render(); return; }
 });
 
 /* ---------- 시작 ---------- */
