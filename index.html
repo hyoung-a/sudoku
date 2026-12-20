@@ -309,7 +309,16 @@ function erase() {
   if (sel < 0 || isGiven(sel) || over || won || paused) return;
   if (!vals[sel] && !notes[sel] && !bad[sel]) return;
   pushUndo();
-  if (vals[sel]) { vals[sel] = 0; if (quick) notes[sel] = cand(vals, sel); } else if (bad[sel]) bad[sel] = 0; else notes[sel] = 0;
+  if (vals[sel]) {
+    var oldV = vals[sel];
+    vals[sel] = 0;
+    if (quick) {
+      notes[sel] = cand(vals, sel);
+      PEERS[sel].forEach(function (p) {
+        if (!vals[p] && (cand(vals, p) & (1 << oldV))) notes[p] |= (1 << oldV);
+      });
+    }
+  } else if (bad[sel]) bad[sel] = 0; else notes[sel] = 0;
   save(); render();
 }
 function autoNotes() {
@@ -337,6 +346,10 @@ function hint() {
   vals[target] = sol[target];
   notes[target] = 0;
   bad[target] = 0;
+  if (quick) {
+    var hintBit = 1 << sol[target];
+    PEERS[target].forEach(function (p) { notes[p] &= ~hintBit; });
+  }
   sel = target;
   used.push(Date.now());
   try { localStorage.setItem(HINT_KEY, JSON.stringify(used)); } catch (e) {}
