@@ -18,16 +18,15 @@ html,body{margin:0;background:#f4f5f8;color:#1d1f24;font-family:system-ui,-apple
 .top b{color:#1d1f24;font-weight:600}
 .top button{background:#fff;border:1px solid #d6d9e0;border-radius:8px;padding:4px 8px;font-size:12px;color:#1d1f24;cursor:pointer}
 .wrap{position:relative}
-#board{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1/1;background:#fff;border:2px solid #5c6170}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1/1;background:#fff;border:2px solid #5c6170;container-type:inline-size}
 #board.off{visibility:hidden}
 #board.shake{animation:sh .3s}
 @keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.cell{position:relative;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,6.4vw,28px);cursor:pointer;background:#fff;color:#2456c9}
-.cell.g{color:#1d1f24;font-weight:700}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,5.55cqw,30px);font-weight:500;cursor:pointer;background:#fff;color:#2456c9}
+.cell.g{color:#1d1f24;font-weight:500}
 .cell.bad{color:#d13a3a;font-weight:700;background:#fdecec}
-.cell.p{background:#f1f4fb}
-.cell.h{background:#e3ecfd}
-.cell.s{background:#c9d9fb}
+.cell.p{background:#eef1f7}
+.cell.s{background:#8fb0f5}
 .cell.c{background:#8fb0f5}
 .cell.rb{border-right:2px solid #5c6170}
 .cell.rt{border-right:1px solid #d6d9e0}
@@ -35,9 +34,9 @@ html,body{margin:0;background:#f4f5f8;color:#1d1f24;font-family:system-ui,-apple
 .cell.bt{border-bottom:1px solid #d6d9e0}
 .cell.lastc{border-right:none}
 .cell.lastr{border-bottom:none}
-.nt{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(7px,2.3vw,11px);color:#8a8f9c;pointer-events:none}
+.nt{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(9px,2.67cqw,13px);font-weight:500;color:#1d1f24;pointer-events:none}
 .nt span{display:flex;align-items:center;justify-content:center}
-.nt span.hit{color:#2456c9;font-weight:700}
+.nt span.hit{background:#2f66d6;color:#fff;font-weight:600;border-radius:3px;margin:1px}
 #msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(244,245,248,.94);text-align:center;font-size:15px;padding:16px}
 #msg.show{display:flex}
 #msg button{font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid #2456c9;background:#2456c9;color:#fff;cursor:pointer}
@@ -376,7 +375,6 @@ function render() {
     if (sel >= 0) {
       if (x === sel) cls.push('c');
       else if (sv && vals[x] === sv) cls.push('s');
-      else if (sv && !vals[x] && (notes[x] & (1 << sv))) cls.push('h');
       else if (isP[x]) cls.push('p');
     }
     var cell = document.createElement('div');
